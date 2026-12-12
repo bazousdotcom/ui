@@ -24,3 +24,17 @@ export function useWidth<T extends HTMLElement>(initial = 880, min = 300) {
 export function clip(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 }
+
+/** Breaks a label into at most `lines` lines of `max` characters, at spaces; only the last line is cut, with an ellipsis. */
+export function wrap(text: string, max: number, lines = 2): string[] {
+  const out: string[] = [];
+  let rest = text.trim();
+  while (rest && out.length < lines - 1 && rest.length > max) {
+    const cut = rest.lastIndexOf(" ", max);
+    if (cut <= 0) break;
+    out.push(rest.slice(0, cut));
+    rest = rest.slice(cut + 1).trimStart();
+  }
+  out.push(clip(rest, max));
+  return out;
+}
