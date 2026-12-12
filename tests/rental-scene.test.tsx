@@ -257,3 +257,15 @@ describe("the months (kit 0.9)", () => {
     for (const el of scene().querySelectorAll("*")) for (const at of el.attributes) expect(at.value, `${el.tagName} ${at.name}`).not.toMatch(/NaN|undefined/);
   });
 });
+
+describe("labels on a phone", () => {
+  it("a long name goes on two lines at a space instead of being cut", async () => {
+    const { wrap } = await import("../src/primitives/useWidth");
+    expect(wrap("Rent excluding charges", 15)).toEqual(["Rent excluding", "charges"]);
+    expect(wrap("Tenant’s charge advances", 15)).toEqual(["Tenant’s charge", "advances"]);
+    expect(wrap("Taxe foncière", 15)).toEqual(["Taxe foncière"]);
+    expect(wrap("Gestion locative", 15)).toEqual(["Gestion", "locative"]);
+    expect(wrap("comes from your salary", 17)).toEqual(["comes from your", "salary"]);
+    for (const line of wrap("Assurance habitation propriétaire non occupant", 15)) expect(line.length).toBeLessThanOrEqual(15);
+  });
+});

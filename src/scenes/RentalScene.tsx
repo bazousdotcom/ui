@@ -4,7 +4,7 @@ import type { Answer, RentalCalendar, RentalLeverKey, RentalOutcome, RentalPrope
 import { toNumber } from "../contract/snapshot";
 import { createFormatters, type Formatters } from "../format";
 import { LOCALE_TAGS, createT, type Catalog, type Locale, type Translate } from "../i18n";
-import { Card, NightDefs, Segmented, useNightIds, useWidth } from "../primitives";
+import { Card, NightDefs, Segmented, useNightIds, useWidth, wrap } from "../primitives";
 
 /**
  * « Nuit » — a property you let, as a flow of light (kit 0.8). The year's rent pours from the left and splits
@@ -43,7 +43,7 @@ type Scene = { left: FlowNode[]; right: FlowNode[]; flows: Flow[]; base: number;
 
 const SINKS: Sink[] = ["costs", "interest", "capital", "local_tax", "gain"];
 const MORPH_MS = 650;
-const LABEL_PITCH = 38;   // px between the centres of two labelled nodes (a label is two lines)
+const LABEL_PITCH = 50;   // px between the centres of two labelled nodes (a name can take two lines, then the amount)
 
 export const rentalMessages: Catalog = {
   fr: {
@@ -476,7 +476,7 @@ function Flowing({ v, level, pulled, unit, t, fmt, cur, reduced, go, fixed, aria
   const compact = W < 560;
   const side = compact ? 106 : 170, gap = 30, nodeW = 14, top = 22;
   const rows = scene.rows ?? Math.max(scene.left.length, scene.right.length);
-  const H = Math.max(compact ? 300 : 340, rows * 54 + 50);
+  const H = Math.max(compact ? 300 : 340, rows * (compact ? 64 : 54) + 50);
   const avail = H - top - 28 - gap * (rows - 1);
   const sumOf = (nodes: FlowNode[]) => nodes.reduce((s, n) => s + val(`n:${n.key}`), 0);
   const k = avail / Math.max(scene.scale ?? 0, sumOf(scene.left), sumOf(scene.right), 1);
@@ -519,29 +519,38 @@ function Flowing({ v, level, pulled, unit, t, fmt, cur, reduced, go, fixed, aria
   const real = new Map((ghost?.right ?? []).map((n) => [n.key, n.value]));
   const ghostBoxes = ghost ? R.filter((b) => real.has(b.n.key)).map((b) => ({ key: b.n.key, y: b.y, h: Math.max(real.get(b.n.key)! * k, 2) })) : [];
   const onKey = (to: RentalLevel) => (e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(to); } };
-  const max = compact ? 13 : 22;
-  const label = (x: number, b: { n: FlowNode; y: number; h: number; w: number }, anchor: "start" | "end") => (
+  const max = compact ? 15 : 22;
+  // On a phone a long name goes on two lines instead of being cut; the amount and notes move down with it.
+  const label = (x: number, b: { n: FlowNode; y: number; h: number; w: number }, anchor: "start" | "end") => {
+    const name = wrap(b.n.label, max);
+    const note = b.n.note ? wrap(b.n.note, compact ? 17 : 26) : [];
+    const extra = (name.length - 1) * 13;
+    const y0 = b.y + b.h / 2 - 3 - extra / 2;
+    return (
     <g className="bz-rs-label" pointerEvents="none" opacity={b.w < 1 ? Math.max(b.w * 1.6 - 0.6, 0) : undefined}>
-      <text x={x} y={b.y + b.h / 2 - 3} textAnchor={anchor} fontSize={compact ? 11 : 12} fontWeight={700} className="bz-n-ink">
-        {b.n.label.length > max ? `${b.n.label.slice(0, max - 1).trimEnd()}…` : b.n.label}
+      <text x={x} y={y0} textAnchor={anchor} fontSize={compact ? 11 : 12} fontWeight={700} className="bz-n-ink">
+        {name.map((line, i) => <tspan key={i} x={x} dy={i ? 13 : 0}>{line}</tspan>)}
       </text>
-      <text x={x} y={b.y + b.h / 2 + 12} textAnchor={anchor} fontSize={compact ? 11 : 12} className={`bz-rs-amount ${b.n.cls}`}>
+      <text x={x} y={y0 + extra + 15} textAnchor={anchor} fontSize={compact ? 11 : 12} className={`bz-rs-amount ${b.n.cls}`}>
         {show(val(`n:${b.n.key}`))}{unit === "per100" ? "" : ` ${cur}`}
       </text>
       {ghost && real.has(b.n.key) && Math.abs(real.get(b.n.key)! - b.n.value) >= 0.5 && (
-        <text x={x} y={b.y + b.h / 2 + 26} textAnchor={anchor} fontSize={10.5} className="bz-n-mut bz-rs-was">
+        <text x={x} y={y0 + extra + 29} textAnchor={anchor} fontSize={10.5} className="bz-n-mut bz-rs-was">
           {t("was", { amount: unit === "per100" ? fmt.num((real.get(b.n.key)! * 100) / (ghost.base || 1), 1) : fmt.num(real.get(b.n.key)! * factor) })}
         </text>
       )}
-      {b.n.note && (
+      {note.length > 0 && (
         <>
-          <text x={x} y={b.y + b.h / 2 + 26} textAnchor={anchor} fontSize={10.5} className="bz-n-mut bz-rs-note-line">{b.n.note}</text>
+          <text x={x} y={y0 + extra + 29} textAnchor={anchor} fontSize={10.5} className="bz-n-mut bz-rs-note-line">
+            {note.map((line, i) => <tspan key={i} x={x} dy={i ? 12 : 0}>{line}</tspan>)}
+          </text>
           {/* From outside the rent: a dashed arrow from the edge of the drawing into the pocket. */}
-          <path d={`M4,${b.y + b.h / 2 + 34} H${x0 - 6}`} className="bz-rs-outside-arrow" markerEnd={`url(#${arrow})`} />
+          <path d={`M4,${y0 + extra + 37 + (note.length - 1) * 12} H${x0 - 6}`} className="bz-rs-outside-arrow" markerEnd={`url(#${arrow})`} />
         </>
       )}
     </g>
-  );
+    );
+  };
   const node = (b: { n: FlowNode; y: number; h: number; w: number }, x: number, anchor: "start" | "end") => {
     const drill = b.n.drill;
     if (keep && b.w <= 0) return null;
