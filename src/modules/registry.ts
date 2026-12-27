@@ -1,3 +1,4 @@
+import financialWeather from "./financial-weather";
 import availableNow from "./available-now";
 import balanceRiver from "./balance-river";
 import billMap from "./bill-map";
@@ -35,6 +36,7 @@ export const MODULES: readonly QuestionModule<any>[] = [
   balanceRiver,
   billMap,
   monthWall,
+  financialWeather,
 ];
 
 export function findModule(id: string): QuestionModule<any> | undefined {

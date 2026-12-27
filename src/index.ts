@@ -22,3 +22,7 @@ export { AnswerPicture } from "./answers/AnswerPicture";
 export type { AnswerPictureProps } from "./answers/AnswerPicture";
 export { RentalScene, buildScene, buildTimeScene, monthCash, monthName, outcomeKey, pour, remainder, rentalMessages, todayLevel } from "./scenes/RentalScene";
 export type { RentalLevel, RentalSceneProps, TimeView } from "./scenes/RentalScene";
+
+export { default as financialWeather, createFinancialWeather, weatherKind } from "./modules/financial-weather";
+export type { WeatherPlan } from "./modules/financial-weather";
+import "./modules/financial-weather/weather.css";
