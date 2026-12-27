@@ -642,7 +642,7 @@ function Facts({ p, o, t, fmt, cur, still }: { p: RentalProperty; o: RentalOutco
       </div>
       <div className={`bz-n-fact ${cash != null && toNumber(cash) < 0 ? "bz-rs-is-warn" : "bz-rs-is-ok"}`}>
         <span>{t("kpi.cash")}</span>
-        <strong>{cash == null ? "—" : <Count value={toNumber(cash) / 12} still={still} render={(n) => `${fmt.num(n)} ${cur}`} />}</strong>
+        <strong>{cash == null ? "—" : <Count value={toNumber(cash)} still={still} render={(n) => `${fmt.num(n)} ${cur}`} />}</strong>
         <small>{cash == null ? t("kpi.cash.none") : t("kpi.perMonth", { amount: fmt.num(toNumber(cash) / 12) })}</small>
       </div>
       <div className={`bz-n-fact ${rate == null ? "" : leverUp ? "bz-rs-is-ok" : "bz-n-is-risk"}`}>
@@ -677,7 +677,7 @@ function TotalFacts({ v, t, fmt }: { v: WaterfallVisual; t: Translate; fmt: Form
       </div>
       {total.cash_flow != null && (
         <div className={`bz-n-fact ${toNumber(total.cash_flow) < 0 ? "bz-rs-is-warn" : "bz-rs-is-ok"}`}>
-          <span>{t("kpi.cash")}</span><strong>{fmt.num(toNumber(total.cash_flow) / 12)} {total.currency}</strong>
+          <span>{t("kpi.cash")}</span><strong>{fmt.num(toNumber(total.cash_flow))} {total.currency}</strong>
           <small>{t("kpi.perMonth", { amount: fmt.num(toNumber(total.cash_flow) / 12) })}</small>
         </div>
       )}
