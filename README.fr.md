@@ -23,7 +23,7 @@
 
 ## Météo financière
 
-La vue `financial-weather` affiche pour chaque période le point bas, sa date et le solde final. Les éclaircies signalent un retour à zéro ou au-dessus après un découvert. Lors d’un report simulé, la ligne blanche représente la trajectoire initiale et la ligne orange celle de la simulation. Le relief est illustratif. Les montants affichés proviennent du cockpit.
+La vue `financial-weather` affiche pour chaque période le point bas, sa date et le solde final. Un mois qui passe sous zéro est toujours un orage, même s’il se rétablit. Un mois partiel ou des données à vérifier n’ont pas de météo, sauf sous zéro. Le paysage suit le calendrier (neige, prairie, fleurs, feuilles rousses) et le ciel suit le solde. Le chemin relie les mois : sa hauteur n’est pas un montant. La musique et les bruitages sont synthétisés dans la page et restent coupés tant que la personne ne les active pas. Lors d’un report simulé, la ligne blanche représente la trajectoire initiale et la ligne orange celle de la simulation. Le relief est illustratif. Les montants affichés proviennent du cockpit.
 
 ```tsx
 import { Dashboard, financialWeather } from "@bazous/ui";
@@ -55,7 +55,7 @@ La scène se charge lorsqu’elle devient visible, respecte la préférence de r
 | `money-flow` | Où va mon revenu chaque mois ? | pleine largeur | `structure` | Le revenu mensuel en rivière qui se divise : un ruban par catégorie de charges fixes et un pour ce qui reste ; la part manquante entre en rouge quand les charges dépassent le revenu | `focus` | ✅ oui | Les revenus par source et les dépenses variables : le contrat n’a que le total et les charges fixes | « Sur 5’200 CHF de revenus, 67 % partent en charges fixes : il reste 1’740 CHF » |
 | `balance-river` | Pourquoi mon solde descend-il ? | pleine largeur | `points`, `events`, `low_point`, `opening_balance` | Le solde en rivière à marches, les 4 plus grosses sorties numérotées et expliquées | — | ✅ oui | — | « 4 factures font 52 % des sorties jusqu’au point bas » |
 | `bill-map` | Quelles échéances pèsent le plus ? | pleine largeur | `events`, `as_of`, `horizon_end`, dates de revenu | Chaque facture en bulle (date, poids, devise), les 7 jours les plus lourds grisés | — | ✅ oui | — | « Du 01.11 au 07.11, 4’900 CHF sortent : 35 % de la période » |
-| `financial-weather` | Quand mon solde risque-t-il de passer sous zéro ? | pleine largeur | Soldes, sorties et qualité des données | Point bas, date, cible facultative et effet d’un report | `focus` | ✅ oui | Période partielle indiquée | « Minimum de 120 CHF le 18.04 » |
+| `financial-weather` | Quand mon solde risque-t-il de passer sous zéro ? | pleine largeur | Soldes, sorties et qualité des données | Point bas, date, cible facultative et effet d’un report | `focus` | ✅ oui | Pas de météo sur un mois partiel ou des données à vérifier, sauf sous zéro | « Minimum de 120 CHF le 18.04 » |
 | `month-wall` | Comment se présente chaque mois ? | pleine largeur | `points`, `events`, `opening_balance` | Une colonne par mois : entrées, sorties, point bas, fin de mois, sa courbe et ses plus gros mouvements | — | ✅ oui | — | « Novembre est le mois le plus serré : point bas −6’000 CHF le 28.11 » |
 
 **Bilan de la 0.1 :** 5 modules répondent, 2 affichent des données, 1 demande d’explorer. Aucun module ne renvoie `null` : face à des données incomplètes, ils répondent en partie et le signalent.

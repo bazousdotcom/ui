@@ -24,6 +24,8 @@
 .bz .bz-wx-advice{padding:12px 15px;border-left:3px solid var(--bz-accent);background:var(--bz-control);color:var(--bz-text)}
 .bz .bz-wx details{font-size:13px;color:var(--bz-muted);line-height:1.6}
 .bz .bz-wx summary{cursor:pointer}
+.bz .bz-wx-sound{right:64px}
+.bz .bz-wx-sound[aria-pressed=true]{color:var(--bz-accent-2);border-color:var(--bz-accent-2)}
 @container (max-width:640px){
   .bz .bz-wx-hero{display:block;padding-bottom:67cqw}
   .bz .bz-wx-lead{max-width:100%;padding:20px 17px 0}

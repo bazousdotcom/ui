@@ -1,7 +1,6 @@
-'use strict';
 // Brume et cumulus éclairés par le soleil couchant. Les textures sont calculées
 // une seule fois, puis les couches dérivent indépendamment dans le repère du relief.
-export function makeAtmosphere(surface){
+export function makeAtmosphere(surface,Season,Sound){
   const {sin,cos,PI,exp,min,max,floor,pow}=Math, TAU=PI*2;
   const clamp=x=>min(1,max(0,x));
   const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
@@ -35,7 +34,7 @@ export function makeAtmosphere(surface){
     }
     const sample=(x,y)=>x<0||y<0||x>=W||y>=H?0:field[y*W+x];
     const variants=[];
-    for(let version=0;version<2;version++){
+    for(let version=0;version<3;version++){
       const tile=document.createElement('canvas');tile.width=W;tile.height=H;
       const c=tile.getContext('2d'),buf=c.createImageData(W,H),pixels=buf.data;
       for(let y=0;y<H;y++)for(let x=0;x<W;x++){
@@ -44,7 +43,7 @@ export function makeAtmosphere(surface){
         const shadow=sample(x+4,y-4)*.33+sample(x+10,y-8)*.3+sample(x+19,y-14)*.24+sample(x+38,y-22)*.13;
         const edge=d-sample(x+2,y-2);
         const sun=clamp(.10+.77*exp(-shadow*3.15)+.96*edge+.44*(d-shadow)+.12*(.5-y/H));
-        const rgb=version?[51+211*sun,34+172*sun,29+133*sun]:[17+134*sun,25+139*sun,39+149*sun];
+        const rgb=version===2?[118+137*sun,130+123*sun,152+98*sun]:version?[51+211*sun,34+172*sun,29+133*sun]:[17+134*sun,25+139*sun,39+149*sun];
         for(let i=0;i<3;i++)pixels[4*k+i]=rgb[i];
         pixels[4*k+3]=255*clamp(1.6*d);
       }
@@ -58,14 +57,19 @@ export function makeAtmosphere(surface){
   // Opacité des nuages, pluie, lumière chaude, brume, vent, intensité du feu et orage.
   const presets=[[.96,1,.02,.52,1,.96,1],[.64,.19,.62,.35,.72,.69,0],
     [.82,0,.19,1,.41,.46,0],[.34,0,.75,.21,.46,.37,0],[.16,0,1,.085,.33,.55,0]];
+  let fresh=0,electric=false,phase=7.16,struck=-1,flash=0;
   let values=null,target=presets[0],clock=0,drift=0,rainClock=0;
   function forecast(row){
     const wx=row;
     target=presets[wx.kind].slice();
     if(wx.kind===0){
+      // Le premier éclair arrive une seconde après l’entrée dans l’orage.
+      if(!electric)phase=7.3-clock;
+      electric=true;
       const tension=clamp((-wx.low-.55*row.end)/max(1000,wx.out*1.6));
       target[1]=.39+.61*tension;target[4]=.65+.35*tension;target[5]=.59+.41*tension;
     }
+    else electric=false;
     if(!values)values=target.slice();
   }
   function resize(width,height,dpr){
@@ -95,8 +99,10 @@ export function makeAtmosphere(surface){
   function cloud(i,x,y,width,height,opacity,warmth){
     if(x+width*.5<0||x-width*.5>w||opacity<.002)return;
     const tile=tiles[(i+60)%3];
-    const a=opacity*warmth;
-    const b=opacity*(1-warmth);
+    // Nuages blancs au-dessus des prairies, dorés le reste de l’année.
+    const pale=opacity*fresh,rest=opacity-pale,a=rest*warmth;
+    const b=rest*(1-warmth);
+    if(pale>.01){c.globalAlpha=min(1,pale*.8);c.drawImage(tile[2],x-width*.5,y-height*.5,width,height)}
     if(b>.01){c.globalAlpha=min(1,b);c.drawImage(tile[0],x-width*.5,y-height*.5,width,height)}
     if(a>.01){c.globalAlpha=min(1,a);c.drawImage(tile[1],x-width*.5,y-height*.5,width,height)}
     c.globalAlpha=1;
@@ -137,9 +143,11 @@ export function makeAtmosphere(surface){
   }
   function lightning(position,power){
     // Une seule lueur locale toutes les huit secondes et demie, sans stroboscope plein écran.
-    const elapsed=(clock+7.16)%8.5,cycle=floor((clock+7.16)/8.5);
+    const beat=clock+phase,elapsed=beat%8.5,cycle=floor(beat/8.5);
     const light=smooth(elapsed/.21)*exp(-max(0,elapsed-.21)*3.5)*power;
+    flash=light;
     if(light<.008)return;
+    if(struck!==cycle){struck=cycle;Sound.thunder([.456,.68,.386,.512][cycle%4])}
     const u=[.456,.68,.386,.512][cycle%4],v=u>.55?.19:.238;
     const [x0,y0]=position(u+.076,.018),[x1,y1]=position(u,v);
     c.save();c.globalCompositeOperation='screen';
@@ -184,17 +192,19 @@ export function makeAtmosphere(surface){
       clock+=dt;drift+=dt*values[4];rainClock+=dt*(.8+values[4]*.27);
       for(let i=0;i<values.length;i++)values[i]=mix(values[i],target[i],1-exp(-dt*3.6));
     }else values=target.slice();
-    const [coverage,wet,warm,haze,,,electric]=values;
+    const [coverage,wet,warm,haze,,,power]=values;flash=0;
+    const bright1=clamp((warm-.45)/.35),leaf=Season.values[1]*(1-Season.values[4]);fresh=.85*bright1*leaf;
     c.clearRect(0,0,w,h);c.save();
     c.globalAlpha=pow(1-warm,1.3)*.68;c.fillStyle=screen;c.fillRect(0,0,w,h);
-    c.globalAlpha=electric*.89;c.fillStyle=storm;c.fillRect(0,0,w,h);
+    c.globalAlpha=power*.89;c.fillStyle=storm;c.fillRect(0,0,w,h);
     c.globalAlpha=haze*.74;c.fillStyle=veil;c.fillRect(0,0,w,h);c.globalAlpha=1;
-    if(warm>.2)sunshine(position,pow((warm-.2)/.8,1.52));
-    banks(position,0,coverage,haze,warm);
-    if(animated&&electric>.06)lightning(position,electric);
+    if(warm>.2)sunshine(position,pow((warm-.2)/.8,1.52)*(1-.35*fresh));
+    banks(position,0,coverage*(1-.30*fresh),haze,warm);
+    if(animated&&power>.06)lightning(position,power);
     banks(position,1,coverage,haze,warm);
     banks(position,2,coverage,haze,warm);
     rain(wet);
+    Season.paint(c,w,h,values[4]);
     c.restore();
   }
   // Flammes et braises ancrées aux coordonnées projetées de la trajectoire.
@@ -248,5 +258,5 @@ export function makeAtmosphere(surface){
     }
     ctx.restore();
   }
-  return {resize,forecast,frame,fire,get time(){return clock}};
+  return {resize,forecast,frame,fire,get time(){return clock},get warmth(){return values?values[2]:0},get flash(){return flash}};
 }
