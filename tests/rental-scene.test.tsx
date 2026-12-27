@@ -267,6 +267,17 @@ describe("the months (kit 0.9)", () => {
   });
 });
 
+describe("the cash tile", () => {
+  it("shows the year, and the month below it, like the net gain", () => {
+    const cash = -2870;
+    render(<RentalScene answer={{ ...answer, visual: { ...visual, total: { ...visual.total!, cash_flow: String(cash) } } } as never} locale="en" />);
+    const tile = [...scene().querySelectorAll(".bz-n-fact")].find((e) => e.textContent!.startsWith("Cash flow"))!;
+    const read = (e: Element) => Number(e.textContent!.replace(/−/g, "-").replace(/[^\d.-]/g, ""));
+    expect(read(tile.querySelector("strong")!)).toBe(cash);
+    expect(read(tile.querySelector("small")!)).toBeCloseTo(cash / 12, 0);
+  });
+});
+
 describe("labels on a phone", () => {
   it("a long name goes on two lines at a space instead of being cut", async () => {
     const { wrap } = await import("../src/primitives/useWidth");
