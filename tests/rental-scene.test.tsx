@@ -130,8 +130,17 @@ describe("the scene", () => {
     expect(scene().querySelectorAll("animateMotion").length).toBeGreaterThan(0);
     unmount();
     vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduce"), addEventListener() {}, removeEventListener() {} }));
-    render(<RentalScene answer={answer as never} locale="fr" />);
+    const still = render(<RentalScene answer={answer as never} locale="fr" />);
     expect(scene().querySelectorAll("animateMotion")).toHaveLength(0);
+    // The scene says it can move, and the choice holds for the next scene: the system setting no longer hides it for good.
+    fireEvent.click(screen.getByRole("button", { name: "Animer la scène" }));
+    expect(scene().querySelectorAll("animateMotion").length).toBeGreaterThan(0);
+    still.unmount();
+    render(<RentalScene answer={answer as never} locale="fr" />);
+    expect(scene().querySelectorAll("animateMotion").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Suspendre les animations" }));
+    expect(scene().querySelectorAll("animateMotion")).toHaveLength(0);
+    delete document.documentElement.dataset.bzMotion;
   });
 
   it("one property opens on it; properties in two currencies are planets, not a sum", () => {

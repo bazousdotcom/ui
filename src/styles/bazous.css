@@ -539,6 +539,7 @@
 .bz .bz-rs-play { height: 34px; width: 34px; padding: 0; display: grid; place-items: center; border-radius: 50%; cursor: pointer;
   border: 1px solid var(--n-line); background: rgba(255, 231, 163, 0.06); color: var(--n-gold-hi); }
 .bz-rs-play svg path { fill: currentColor; }
+.bz .bz-rs-motion { margin-left: auto; }
 .bz .bz-rs-play:hover, .bz .bz-rs-play.bz-on { border-color: var(--n-gold); box-shadow: 0 0 16px rgba(218, 175, 55, 0.35); }
 .bz .bz-rs-play:focus-visible { outline: 2px solid var(--n-gold-hi); outline-offset: 2px; }
 .bz-rs-slider { display: grid; gap: 4px; min-width: 0; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--n-mut); }
