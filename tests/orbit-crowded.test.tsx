@@ -8,8 +8,8 @@ import { findModule } from "../src/modules/registry";
 
 afterEach(cleanup);
 
-// An invented household with six bills on the same day, in cents (live data showed both bugs on 2026-10-01).
-const extra: CashEvent[] = [["Impôts, tranche 1", "2565.70"], ["Impôts, tranche 2", "2613.70"], ["Crédit privé", "1544.35"], ["Carte", "775.85"]]
+// An invented household with six bills on the same day, in cents.
+const extra: CashEvent[] = [["Impôts, tranche 1", "2400.10"], ["Impôts, tranche 2", "2700.40"], ["Crédit privé", "1300.35"], ["Carte", "800.85"]]
   .map(([label, amount], i) => ({ date: "2026-10-01", label: label!, amount: amount!, direction: "outflow", original_amount: amount!, currency: "CHF", kind: "obligation", ref_id: `x${i}`, status: "open", category: null }));
 const base = before as Snapshot;
 const before0 = base.cycles.find((c) => c.key === "before_income")!;
@@ -29,7 +29,7 @@ describe("payday orbit on a crowded day", () => {
     const day = m.planets.filter((p: any) => p.date === "2026-10-01");
     expect(day).toHaveLength(1);
     expect(day[0].count).toBe(6);
-    expect(day[0].amount).toBeCloseTo(1800 + 900 + 2565.7 + 2613.7 + 1544.35 + 775.85, 2);
+    expect(day[0].amount).toBeCloseTo(1800 + 900 + 2400.1 + 2700.4 + 1300.35 + 800.85, 2);
     for (const date of new Set(m.planets.map((p: any) => p.date))) expect(m.planets.filter((p: any) => p.date === date).length).toBeLessThanOrEqual(2);
   });
 
