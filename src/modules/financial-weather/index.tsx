@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { Card } from "../../primitives";
+import { Card, MotionIcon, useMotion } from "../../primitives";
 import monthWall from "../month-wall";
 import { defineModule, NO_FOCUS, type ViewProps } from "../types";
 import type { Frame } from "./frame";
@@ -119,19 +119,11 @@ function Terrain({ engine, onReady, ...props }: Frame & { engine: RefObject<Engi
 
 function WeatherView({ model, fmt, t, onAction }: ViewProps<Model>) {
   const [local, setLocal] = useState<string | null>(null);
-  const [motion, setMotion] = useState(false);
+  const [motion, setMotion] = useMotion();
   const engine = useRef<Engine | null>(null);
   const [ready, setReady] = useState(false);
   const [sound, setSound] = useState(false);
   const onReady = useCallback((next: boolean) => { setReady(next); if (!next) setSound(false); }, []);
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const pref = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const sync = () => setMotion(!pref.matches);
-    sync();
-    pref.addEventListener?.("change", sync);
-    return () => pref.removeEventListener?.("change", sync);
-  }, []);
   useEffect(() => { setLocal(null); }, [model.selected]);
   const { months, currency } = model;
   const worst = months.reduce((a,b) => a.low <= b.low ? a : b);
@@ -166,9 +158,7 @@ function WeatherView({ model, fmt, t, onAction }: ViewProps<Model>) {
         </svg>
       </button>}
       <button type="button" className="bz-wx-motion" aria-label={t(motion ? "stop" : "play")} onClick={() => setMotion(!motion)}>
-        <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">
-          <path d={motion ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M7 4l13 8-13 8z"} />
-        </svg>
+        <MotionIcon moving={motion} />
       </button>
     </section>
     <div className="bz-wx-strip">{months.map(o =>

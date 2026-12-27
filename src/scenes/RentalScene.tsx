@@ -4,7 +4,7 @@ import type { Answer, RentalCalendar, RentalLeverKey, RentalOutcome, RentalPrope
 import { toNumber } from "../contract/snapshot";
 import { createFormatters, type Formatters } from "../format";
 import { LOCALE_TAGS, createT, type Catalog, type Locale, type Translate } from "../i18n";
-import { Card, NightDefs, Segmented, useNightIds, useWidth, wrap } from "../primitives";
+import { Card, MotionIcon, NightDefs, Segmented, useMotion, useNightIds, useWidth, wrap } from "../primitives";
 
 /**
  * « Nuit » — a property you let, as a flow of light (kit 0.8). The year's rent pours from the left and splits
@@ -22,7 +22,7 @@ import { Card, NightDefs, Segmented, useNightIds, useWidth, wrap } from "../prim
  *
  * The engine computes every figure, including every combination of levers; the scene only picks and draws
  * (the unit is a change of scale, like the river's weeks). No network, no storage. Motion follows
- * `prefers-reduced-motion`: with it, the particles and the morph are left out.
+ * `prefers-reduced-motion`: with it, the particles and the morph wait for the scene's play button (useMotion).
  */
 
 export type RentalSceneProps = {
@@ -61,7 +61,7 @@ export const rentalMessages: Catalog = {
     note: "Chiffres du moteur Bazous, en {cur}. Dans les « et si », l’impôt local est gardé tel quel.",
     "cal.rent": "Loyer hors charges", "cal.provisions": "Provisions du locataire", "cal.outside": "vient de ton salaire", "cal.inPocket": "Dans ta poche",
     "cal.title.loss": "{name}, {when} : {amount} {cur} sortent de ta poche, crédit compris", "cal.title.gain": "{name}, {when} : {amount} {cur} dans ta poche, crédit compris",
-    "cal.average": "un mois moyen", "cal.vacantWhen": "{when}, sans locataire", "cal.month": "Mois", "cal.play": "Faire défiler les mois", "cal.pause": "Mettre en pause",
+    "cal.average": "un mois moyen", "cal.vacantWhen": "{when}, sans locataire", "cal.month": "Mois", "motion.play": "Animer la scène", "motion.stop": "Suspendre les animations", "cal.play": "Faire défiler les mois", "cal.pause": "Mettre en pause",
     "cal.vacancy": "Sans locataire", "cal.rentLabel": "Loyer hors charges", "cal.today": "Loyer actuel", "cal.breakeven": "point mort", "cal.target": "objectif",
     "cal.kpi.month": "Ce mois-là", "cal.kpi.average": "Mois moyen", "cal.kpi.cumulative": "Cumul sur {n} mois", "cal.kpi.rented": "{from} → {to}, loué à ce loyer",
     "cal.kpi.equity": "Ton coffre", "cal.kpi.equityAt": "valeur moins dette, fin {when}", "cal.kpi.breakeven": "Point mort", "cal.kpi.breakevenSub": "loyer hors charges pour ne rien sortir de ta poche",
@@ -84,7 +84,7 @@ export const rentalMessages: Catalog = {
     note: "Zahlen des Bazous-Rechenkerns, in {cur}. Im «Was wäre, wenn» bleibt die lokale Steuer unverändert.",
     "cal.rent": "Miete ohne Nebenkosten", "cal.provisions": "Nebenkosten des Mieters", "cal.outside": "kommt aus deinem Lohn", "cal.inPocket": "In deiner Tasche",
     "cal.title.loss": "{name}, {when}: {amount} {cur} kommen aus deiner Tasche, Kredit eingerechnet", "cal.title.gain": "{name}, {when}: {amount} {cur} in deiner Tasche, Kredit eingerechnet",
-    "cal.average": "ein durchschnittlicher Monat", "cal.vacantWhen": "{when}, ohne Mieter", "cal.month": "Monat", "cal.play": "Monate abspielen", "cal.pause": "Pause",
+    "cal.average": "ein durchschnittlicher Monat", "cal.vacantWhen": "{when}, ohne Mieter", "cal.month": "Monat", "motion.play": "Animation starten", "motion.stop": "Animation anhalten", "cal.play": "Monate abspielen", "cal.pause": "Pause",
     "cal.vacancy": "Ohne Mieter", "cal.rentLabel": "Miete ohne Nebenkosten", "cal.today": "Heutige Miete", "cal.breakeven": "Gewinnschwelle", "cal.target": "Ziel",
     "cal.kpi.month": "In diesem Monat", "cal.kpi.average": "Durchschnittsmonat", "cal.kpi.cumulative": "Summe über {n} Monate", "cal.kpi.rented": "{from} → {to}, vermietet zu dieser Miete",
     "cal.kpi.equity": "Dein Tresor", "cal.kpi.equityAt": "Wert minus Schuld, Ende {when}", "cal.kpi.breakeven": "Gewinnschwelle", "cal.kpi.breakevenSub": "Miete ohne Nebenkosten, bei der nichts aus deiner Tasche kommt",
@@ -107,7 +107,7 @@ export const rentalMessages: Catalog = {
     note: "Cifre del motore Bazous, in {cur}. Negli «e se» l’imposta locale resta invariata.",
     "cal.rent": "Affitto senza spese", "cal.provisions": "Acconti spese dell’inquilino", "cal.outside": "viene dal tuo stipendio", "cal.inPocket": "In tasca tua",
     "cal.title.loss": "{name}, {when}: {amount} {cur} escono di tasca tua, credito compreso", "cal.title.gain": "{name}, {when}: {amount} {cur} in tasca tua, credito compreso",
-    "cal.average": "un mese medio", "cal.vacantWhen": "{when}, senza inquilino", "cal.month": "Mese", "cal.play": "Scorri i mesi", "cal.pause": "Pausa",
+    "cal.average": "un mese medio", "cal.vacantWhen": "{when}, senza inquilino", "cal.month": "Mese", "motion.play": "Avvia animazione", "motion.stop": "Pausa animazione", "cal.play": "Scorri i mesi", "cal.pause": "Pausa",
     "cal.vacancy": "Senza inquilino", "cal.rentLabel": "Affitto senza spese", "cal.today": "Affitto attuale", "cal.breakeven": "pareggio", "cal.target": "obiettivo",
     "cal.kpi.month": "Quel mese", "cal.kpi.average": "Mese medio", "cal.kpi.cumulative": "Totale su {n} mesi", "cal.kpi.rented": "{from} → {to}, affittato a questo affitto",
     "cal.kpi.equity": "La tua cassaforte", "cal.kpi.equityAt": "valore meno debito, fine {when}", "cal.kpi.breakeven": "Pareggio", "cal.kpi.breakevenSub": "affitto senza spese per non tirare fuori nulla",
@@ -130,7 +130,7 @@ export const rentalMessages: Catalog = {
     note: "Cifras dal motor Bazous, en {cur}. En ils «e sche» resta la taglia locala sco ella è.",
     "cal.rent": "Fitg senza custs accessorics", "cal.provisions": "Acontos dal fittadin", "cal.outside": "vegn da tia paga", "cal.inPocket": "En tia giaglioffa",
     "cal.title.loss": "{name}, {when}: {amount} {cur} vegnan da tia giaglioffa, credit inclus", "cal.title.gain": "{name}, {when}: {amount} {cur} en tia giaglioffa, credit inclus",
-    "cal.average": "in mais mesaun", "cal.vacantWhen": "{when}, senza fittadin", "cal.month": "Mais", "cal.play": "Far passar ils mais", "cal.pause": "Pausa",
+    "cal.average": "in mais mesaun", "cal.vacantWhen": "{when}, senza fittadin", "cal.month": "Mais", "motion.play": "Animar la scena", "motion.stop": "Fermar l’animaziun", "cal.play": "Far passar ils mais", "cal.pause": "Pausa",
     "cal.vacancy": "Senza fittadin", "cal.rentLabel": "Fitg senza custs accessorics", "cal.today": "Fitg actual", "cal.breakeven": "pitg da rentabilitad", "cal.target": "finamira",
     "cal.kpi.month": "Quel mais", "cal.kpi.average": "Mais mesaun", "cal.kpi.cumulative": "Total sur {n} mais", "cal.kpi.rented": "{from} → {to}, fittà a quest fitg",
     "cal.kpi.equity": "Tia tresoraria", "cal.kpi.equityAt": "valur main debit, fin {when}", "cal.kpi.breakeven": "Pitg da rentabilitad", "cal.kpi.breakevenSub": "fitg senza custs accessorics per betg pajar da tia giaglioffa",
@@ -153,7 +153,7 @@ export const rentalMessages: Catalog = {
     note: "Figures from the Bazous engine, in {cur}. In the what-ifs, the local tax is kept as it was.",
     "cal.rent": "Rent excluding charges", "cal.provisions": "Tenant’s charge advances", "cal.outside": "comes from your salary", "cal.inPocket": "In your pocket",
     "cal.title.loss": "{name}, {when}: {amount} {cur} come out of your pocket, loan included", "cal.title.gain": "{name}, {when}: {amount} {cur} in your pocket, loan included",
-    "cal.average": "an average month", "cal.vacantWhen": "{when}, with no tenant", "cal.month": "Month", "cal.play": "Play the months", "cal.pause": "Pause",
+    "cal.average": "an average month", "cal.vacantWhen": "{when}, with no tenant", "cal.month": "Month", "motion.play": "Play animation", "motion.stop": "Pause animation", "cal.play": "Play the months", "cal.pause": "Pause",
     "cal.vacancy": "No tenant", "cal.rentLabel": "Rent excluding charges", "cal.today": "Today’s rent", "cal.breakeven": "breakeven", "cal.target": "target",
     "cal.kpi.month": "That month", "cal.kpi.average": "Average month", "cal.kpi.cumulative": "Total over {n} months", "cal.kpi.rented": "{from} → {to}, let at this rent",
     "cal.kpi.equity": "Your vault", "cal.kpi.equityAt": "value less debt, end of {when}", "cal.kpi.breakeven": "Breakeven", "cal.kpi.breakevenSub": "rent excluding charges at which nothing comes out of your pocket",
@@ -323,26 +323,13 @@ function useMorph(target: Record<string, number>, still: boolean, glide = false)
   return jumped ? target : state.shown;
 }
 
-function useReducedMotion(): boolean {
-  const query = () => typeof window !== "undefined" && typeof window.matchMedia === "function"
-    ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
-  const [reduced, setReduced] = useState(() => query()?.matches ?? false);
-  useEffect(() => {
-    const q = query();
-    if (!q) return;
-    const change = () => setReduced(q.matches);
-    q.addEventListener?.("change", change);
-    return () => q.removeEventListener?.("change", change);
-  }, []);
-  return reduced;
-}
-
 export function RentalScene({ answer, locale, onEdit }: RentalSceneProps) {
   const v = answer.visual;
   const props = v.properties ?? [];
   const t = useMemo(() => createT(locale, rentalMessages), [locale]);
   const fmt = useMemo(() => createFormatters(locale), [locale]);
-  const reduced = useReducedMotion();
+  const [moving, setMoving] = useMotion();
+  const reduced = !moving;
   const [level, setLevel] = useState<RentalLevel>(props.length > 1 ? { kind: "portfolio" } : { kind: "property", i: 0 });
   const [unit, setUnit] = useState<Unit>("year");
   const [pulled, setPulled] = useState<ReadonlySet<RentalLeverKey>>(new Set());
@@ -415,6 +402,8 @@ export function RentalScene({ answer, locale, onEdit }: RentalSceneProps) {
               </span>
             ))}
           </nav>
+          <button type="button" className="bz-rs-play bz-rs-motion" aria-label={t(moving ? "motion.stop" : "motion.play")} title={t(moving ? "motion.stop" : "motion.play")}
+            onClick={() => setMoving(!moving)}><MotionIcon moving={moving} size={14} /></button>
           <Segmented label={t("unit")} value={shownUnit} onChange={setUnit}
             options={[...(cal ? [] : [{ key: "year" as Unit, label: t("year") }]), { key: "month", label: t("month") }, { key: "per100", label: t("per100") }]} />
         </div>
