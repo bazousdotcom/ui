@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { Card } from "../../primitives";
 import monthWall from "../month-wall";
 import { defineModule, NO_FOCUS, type ViewProps } from "../types";
@@ -80,9 +80,10 @@ export function createFinancialWeather(plan?: WeatherPlan) {
   });
 }
 
-function Terrain(props: Frame) {
+type Engine = ReturnType<typeof mount>;
+
+function Terrain({ engine, onReady, ...props }: Frame & { engine: RefObject<Engine | null>; onReady: (ready: boolean) => void }) {
   const ref = useRef<HTMLDivElement>(null);
-  const engine = useRef<ReturnType<typeof mount> | null>(null);
   const latest = useRef(props);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -103,12 +104,13 @@ function Terrain(props: Frame) {
         engine.current = mount(root);
         engine.current.update(latest.current);
         engine.current.setVisible(visible);
+        onReady(true);
       }).catch(() => { if (!ended) setFailed(true); });
     }
     const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(
       ([entry]) => show(!!entry?.isIntersecting));
     if (observer) observer.observe(root); else show(true);
-    return () => { ended = true; observer?.disconnect(); engine.current?.dispose(); engine.current = null; };
+    return () => { ended = true; observer?.disconnect(); engine.current?.dispose(); engine.current = null; onReady(false); };
   }, []);
   return <div ref={ref} className="bz-wx-land" aria-hidden="true" data-fallback={failed}>
     <img alt="" /><canvas /><canvas /><canvas />
@@ -118,6 +120,10 @@ function Terrain(props: Frame) {
 function WeatherView({ model, fmt, t, onAction }: ViewProps<Model>) {
   const [local, setLocal] = useState<string | null>(null);
   const [motion, setMotion] = useState(false);
+  const engine = useRef<Engine | null>(null);
+  const [ready, setReady] = useState(false);
+  const [sound, setSound] = useState(false);
+  const onReady = useCallback((next: boolean) => { setReady(next); if (!next) setSound(false); }, []);
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return;
     const pref = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -131,6 +137,8 @@ function WeatherView({ model, fmt, t, onAction }: ViewProps<Model>) {
   const worst = months.reduce((a,b) => a.low <= b.low ? a : b);
   const m = months.find(x => x.key === (model.selected ?? local)) ?? worst;
   const money = (v: number) => `${fmt.num(v, 2)} ${currency}`;
+  // Never « clearing » alone: the overdraft stays in the word.
+  const word = (o: Month) => o.kind === 0 && o.end >= 0 ? t("passing") : t(labels[o.kind]!);
   const issue = model.stale ? "stale" : model.incomplete ? "incomplete" : null;
   const unsure = m.kind === 1;
   const choose = (key: string) => {
@@ -140,16 +148,23 @@ function WeatherView({ model, fmt, t, onAction }: ViewProps<Model>) {
   };
   return <Card className="bz-wx" question={t("question")}>
     <section className="bz-wx-hero">
-      <Terrain months={months} index={months.indexOf(m)} animate={motion} />
+      <Terrain engine={engine} onReady={onReady} months={months} index={months.indexOf(m)} animate={motion} />
       <div className="bz-wx-lead" aria-live="polite">
         <span>{t("title")}</span>
         <strong>{fmt.month(m.from)} <small>{m.key.slice(0, 4)}</small></strong>
-        <b>{t(unsure && issue ? issue : labels[m.kind]!)}</b>
+        <b>{unsure && issue ? t(issue) : word(m)}</b>
         <p>{fmt.shortDate(m.from)} – {fmt.shortDate(m.to)}{m.partial && !(unsure && !issue) && ` · ${t("partial")}`}</p>
         <p>{t("low")} · {fmt.shortDate(m.day)}</p>
         <strong>{money(m.low)}</strong>
         {m.changed && <p>{t("before")} · {money(m.initialLow)}</p>}
       </div>
+      {ready && <button type="button" className="bz-wx-motion bz-wx-sound" aria-label={t(sound ? "mute" : "listen")} aria-pressed={sound}
+        onClick={async () => setSound(await engine.current?.toggleSound() ?? false)}>
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
+          <path d="M4 9.5v5h3.5l4.5 4v-13l-4.500 4z" fill="currentColor" />
+          <path d={sound ? "M15.500 9.200a4 4 0 0 1 0 5.600M18.300 6.500a8 8 0 0 1 0 11" : "M16 9.500l5 5m0-5l-5 5"} />
+        </svg>
+      </button>}
       <button type="button" className="bz-wx-motion" aria-label={t(motion ? "stop" : "play")} onClick={() => setMotion(!motion)}>
         <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">
           <path d={motion ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M7 4l13 8-13 8z"} />
@@ -158,7 +173,7 @@ function WeatherView({ model, fmt, t, onAction }: ViewProps<Model>) {
     </section>
     <div className="bz-wx-strip">{months.map(o =>
       <button key={o.key} type="button" onClick={() => choose(o.key)} aria-pressed={m.key === o.key}>
-        <b>{fmt.month(o.from)} {o.key.slice(0,4)}</b><span>{o.kind === 1 ? money(o.low) : t(labels[o.kind]!)}</span>
+        <b>{fmt.month(o.from)} {o.key.slice(0,4)}</b><span>{o.kind === 1 ? money(o.low) : word(o)}</span>
       </button>)}</div>
     <div className="bz-wx-figures">
       {m.gap !== null && <span>{t(m.verdict)} · {t("delta")}<b>{fmt.signed(m.gap, 2)} {currency}</b></span>}

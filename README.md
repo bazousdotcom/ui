@@ -23,7 +23,7 @@
 
 ## Financial weather
 
-The full-width `financial-weather` module shares the selected month and payment moves with the dashboard. It shows the lowest projected balance, its date and a weather state for each month. A month that drops below zero is always a storm, even if it recovers. A partial month or doubtful data gets no weather unless it drops below zero. The glowing path follows the projected balance. The Alpine scene loads on visibility and falls back to two-dimensional rendering when WebGL is unavailable. The readable figures remain available without animation.
+The full-width `financial-weather` module shares the selected month and payment moves with the dashboard. It shows the lowest projected balance, its date and a weather state for each month. A month that drops below zero is always a storm, even if it recovers. A partial month or doubtful data gets no weather unless it drops below zero. The landscape follows the calendar (snow, meadow, flowers, russet leaves) and the sky follows the balance. The path links the months; its height is not an amount. Music and sounds are synthesised in the page and stay off until the person turns them on. The Alpine scene loads on visibility and falls back to two-dimensional rendering when WebGL is unavailable. The readable figures remain available without animation.
 
 ```tsx
 import { Dashboard, createFinancialWeather } from "@bazous/ui";

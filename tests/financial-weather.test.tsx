@@ -39,7 +39,7 @@ describe("financial-weather", () => {
     const html = (s: unknown) => renderToStaticMarkup(<Dashboard modules={[financialWeather]} snapshot={s as Snapshot} locale="en" theme="dark" />);
     expect(html(demo)).toContain("<b>Check the data. Update balances and missing amounts.</b>");
     expect(html(demo)).not.toMatch(/Fog|Clear skies|Sunshine|stays at or above zero/);
-    expect(html(before)).toContain("<b>Storm</b>");
+    expect(html(before)).toContain("<b>Storm, then clearing</b>");
     expect(html(before)).toContain("Check the data. Update balances and missing amounts.");
     expect(html(before)).toContain("Check payments before 28.11");
   });

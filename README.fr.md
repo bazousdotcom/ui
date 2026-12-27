@@ -23,7 +23,7 @@
 
 ## Météo financière
 
-La vue `financial-weather` affiche pour chaque période le point bas, sa date et le solde final. Un mois qui passe sous zéro est toujours un orage, même s’il se rétablit. Un mois partiel ou des données à vérifier n’ont pas de météo, sauf sous zéro. Le chemin lumineux suit le solde prévu. Lors d’un report simulé, la ligne blanche représente la trajectoire initiale et la ligne orange celle de la simulation. Le relief est illustratif. Les montants affichés proviennent du cockpit.
+La vue `financial-weather` affiche pour chaque période le point bas, sa date et le solde final. Un mois qui passe sous zéro est toujours un orage, même s’il se rétablit. Un mois partiel ou des données à vérifier n’ont pas de météo, sauf sous zéro. Le paysage suit le calendrier (neige, prairie, fleurs, feuilles rousses) et le ciel suit le solde. Le chemin relie les mois : sa hauteur n’est pas un montant. La musique et les bruitages sont synthétisés dans la page et restent coupés tant que la personne ne les active pas. Lors d’un report simulé, la ligne blanche représente la trajectoire initiale et la ligne orange celle de la simulation. Le relief est illustratif. Les montants affichés proviennent du cockpit.
 
 ```tsx
 import { Dashboard, financialWeather } from "@bazous/ui";
