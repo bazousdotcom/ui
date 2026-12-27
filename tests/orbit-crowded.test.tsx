@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import before from "../fixtures/before.json";
 import type { CashEvent, Snapshot } from "../src";
+import { placeLabels } from "../src/modules/payday-pressure";
 import { Question } from "../src/modules/Question";
 import { findModule } from "../src/modules/registry";
 
@@ -49,5 +50,43 @@ describe("payday orbit on a crowded day", () => {
       expect(y - r).toBeGreaterThanOrEqual(-40);
       expect(y + r).toBeLessThanOrEqual(680);
     }
+  });
+
+  // Days of a month where the bills crowd the first week, in degrees along the arc, two on the fourth day.
+  const dots = [11, 33, 44, 44, 55, 88, 100, 133, 155, 177, 211, 244, 266].map((d, i, all) => {
+    const [a, r] = [((120 + d) * Math.PI) / 180, 214 + (all[i - 1] === d ? 62 : 0)];
+    return { cx: 320 + Math.cos(a) * r, cy: 320 + Math.sin(a) * r, r: i === 2 ? 33 : 14, w: 140 };
+  });
+
+  it.each([42, 24])("no label touches another label or a planet, and all of them are placed (rows of %s)", (row) => {
+    const boxes = placeLabels(dots, row).map((l) => ({ l: l!.anchor === "end" ? l!.x - 140 : l!.x, y: l!.y }));
+    boxes.forEach((b, i) => {
+      expect(b.y - row / 2).toBeGreaterThanOrEqual(-40);
+      expect(b.y + row / 2).toBeLessThanOrEqual(680);
+      for (const o of boxes.slice(i + 1)) expect(Math.abs(b.y - o.y) >= row - 0.01 || Math.abs(b.l - o.l) >= 140).toBe(true);
+      for (const d of dots) {
+        const dx = Math.max(b.l - d.cx, d.cx - b.l - 140, 0);
+        const dy = Math.max(Math.abs(b.y - d.cy) - row / 2, 0);
+        expect(Math.hypot(dx, dy)).toBeGreaterThan(d.r);
+      }
+    });
+  });
+
+  it("the frame widens so that the longest label is never cut", () => {
+    const { container } = render(<div className="bz"><Question module={findModule("payday-pressure")!} snapshot={crowded} locale="fr" /></div>);
+    const [x, , width] = container.querySelector("svg[role=img]")!.getAttribute("viewBox")!.split(" ").map(Number) as [number, number, number];
+    for (const text of container.querySelectorAll("g.bz-n-hit > text")) {
+      const [at, room] = [Number(text.getAttribute("x")), text.textContent!.length * 7.5];
+      if (text.getAttribute("text-anchor") === "end") expect(at - room).toBeGreaterThanOrEqual(x);
+      else expect(at + room).toBeLessThanOrEqual(x + width);
+    }
+  });
+
+  it("a side with more bills than rows keeps the heaviest labels", () => {
+    const many = Array.from({ length: 40 }, (_, i) => ({ cx: 100, cy: i * 16, r: 10 + i / 2, w: 100 }));
+    const placed = placeLabels(many, 42);
+    expect(placed.filter(Boolean)).toHaveLength(17);
+    expect(placed.at(-1)).not.toBeNull();
+    expect(placed[0]).toBeNull();
   });
 });

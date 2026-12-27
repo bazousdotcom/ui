@@ -22,6 +22,44 @@ type Model = {
   planets: Planet[]; currency: string; biggest: string | null;
 };
 
+const C = 320;
+const R = 214;
+const TOP = -40;
+const BOTTOM = 680;
+type Dot = { cx: number; cy: number; r: number; w: number };
+type Place = { x: number; y: number; anchor: "start" | "end" };
+
+/**
+ * One label per planet, in a column on its side of the ring: as near its planet as it can be without touching
+ * another label, then pushed outward until it clears the ring and the planets at its height. `w` is the label's
+ * width. When a side is full, the lightest planets keep their name for the detail (null).
+ */
+export function placeLabels(dots: Dot[], row: number): (Place | null)[] {
+  const places: (Place | null)[] = dots.map(() => null);
+  for (const side of [-1, 1] as const) {
+    const col = dots.map((d, i) => ({ ...d, i })).filter((d) => (d.cx < C ? -1 : 1) === side)
+      .sort((a, b) => b.r - a.r).slice(0, Math.floor((BOTTOM - TOP) / row))
+      .sort((a, b) => a.cy - b.cy || side * (b.cx - a.cx));
+    // Least movement that keeps the rows apart: neighbours that would touch settle around their mean.
+    const blocks: { sum: number; n: number }[] = [];
+    col.forEach((d, k) => {
+      blocks.push({ sum: d.cy - k * row, n: 1 });
+      for (let b = blocks.at(-1)!, a = blocks.at(-2); a && a.sum / a.n > b.sum / b.n; b = a, a = blocks.at(-2)) {
+        a.sum += b.sum; a.n += b.n; blocks.pop();
+      }
+    });
+    const offsets = blocks.flatMap((b) => Array<number>(b.n).fill(b.sum / b.n));
+    col.forEach((d, k) => {
+      const y = Math.min(Math.max(offsets[k]!, TOP + row / 2), BOTTOM - row / 2 - (col.length - 1) * row) + k * row;
+      const near = Math.max(Math.abs(y - C) - row / 2, 0);
+      const ring = near < R + 18 ? Math.sqrt((R + 18) ** 2 - near ** 2) : 0;
+      const planets = dots.filter((o) => (o.cx < C ? -1 : 1) === side && Math.abs(o.cy - y) < o.r + row / 2).map((o) => Math.abs(o.cx - C) + o.r);
+      places[d.i] = { x: C + side * (Math.max(ring, ...planets) + 14), y, anchor: side < 0 ? "end" : "start" };
+    });
+  }
+  return places;
+}
+
 export default defineModule<Model>({
   id: "payday-pressure",
   size: "wide",
@@ -81,8 +119,6 @@ export default defineModule<Model>({
     const amountSize = compact ? Math.min(40, Math.round((820 / width) * 12)) : 20;
     const cur = model.currency;
     const short = model.gap < 0;
-    const C = 320;
-    const R = 214;
     const SWEEP = 300;
     const START = 90 + (360 - SWEEP) / 2;   // the arc opens at the bottom: today on the left, payday on the right
     const asOf = model.asOf;
@@ -93,6 +129,19 @@ export default defineModule<Model>({
     const [bx, by] = at(angle(model.payday), R);
     const ticks = Array.from({ length: model.days + 1 }, (_, i) => i);
     const seen = new Map<string, number>();
+    const planets = model.planets.map((p) => {
+      const k = seen.get(p.date) ?? 0;
+      seen.set(p.date, k + 1);
+      const [cx, cy] = at(angle(p.date), R + k * 62);
+      const amount = p.movedTo ? t("movedTo", { date: fmt.shortDate(p.movedTo) }) : fmt.num(p.amount);
+      const date = compact ? "" : ` · ${fmt.shortDate(p.date)}`;
+      const name = compact ? "" : p.count > 1 ? t("several", { n: p.count }) : clip(p.label, 16);
+      return { ...p, day: fmt.shortDate(p.date), cx, cy, r: 9 + Math.sqrt(p.amount / max) * 24, amount, date, name,
+        w: Math.max(amount.length * amountSize * 0.62 + date.length * 8.5, name.length * 8.5) };
+    });
+    const labels = placeLabels(planets, compact ? amountSize + 4 : 42);
+    // The frame widens only when a label needs it, the same on both sides so that the core stays in the middle.
+    const half = Math.ceil(Math.max(410, ...labels.map((l, i) => (l ? Math.abs(l.x - C) + planets[i]!.w + 6 : 0))));
     const open = (label: string) => onAction({ type: "focus", focus: { bill: label } });
     const key = (label: string) => (e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(label); } };
     const title = short
@@ -102,7 +151,7 @@ export default defineModule<Model>({
       <Card question={t("question")} title={title}>
         <div className="bz-night bz-n-split">
           <div ref={box} className="bz-chart-box">
-          <svg viewBox="-90 -40 820 720" role="img" aria-label={t("aria", { state: short ? t("gapShort") : t("gapLeft"), amount: fmt.num(Math.abs(model.gap)), cur, date: fmt.shortDate(model.payday), n: model.planets.length })}>
+          <svg viewBox={`${C - half} ${TOP} ${2 * half} ${BOTTOM - TOP}`} role="img" aria-label={t("aria", { state: short ? t("gapShort") : t("gapLeft"), amount: fmt.num(Math.abs(model.gap)), cur, date: fmt.shortDate(model.payday), n: model.planets.length })}>
             <NightDefs ids={ids} />
             <defs>
               <linearGradient id={`${ids.glow}-arc`} gradientUnits="userSpaceOnUse" x1={ax} y1="0" x2={bx} y2="0">
@@ -121,28 +170,24 @@ export default defineModule<Model>({
             })}
             <circle cx={ax} cy={ay} r={6} className="bz-n-gold" filter={`url(#${ids.glow})`} />
             <circle cx={bx} cy={by} r={9} className="bz-n-ok" filter={`url(#${ids.glow})`} />
-            <text x={C - 12} y={C + 150} textAnchor="end" fontSize={compact ? 26 : 18} fontWeight={600} className="bz-n-gold">{t("today", { date: fmt.shortDate(asOf) })}</text>
-            <text x={C + 12} y={C + 150} fontSize={compact ? 26 : 18} fontWeight={700} className="bz-n-ok">{t("payday", { date: fmt.shortDate(model.payday) })}</text>
-            {model.planets.map((p) => {
-              const k = seen.get(p.date) ?? 0;
-              seen.set(p.date, k + 1);
-              const group = model.planets.filter((o) => o.date === p.date).length;
-              const r = 9 + Math.sqrt(p.amount / max) * 24;
-              const a = angle(p.date);
-              const [cx, cy] = at(a, R + k * 62);
-              const [lx, ly] = at(a, R + (group - 1) * 62 + 60 + k * 44);
-              const anchor = Math.cos(a) > 0.25 ? "start" : Math.cos(a) < -0.25 ? "end" : "middle";
+            <text x={C} y={C + 142} textAnchor="middle" fontSize={compact ? 26 : 18} fontWeight={600} className="bz-n-gold">{t("today", { date: fmt.shortDate(asOf) })}</text>
+            <text x={C} y={C + (compact ? 174 : 168)} textAnchor="middle" fontSize={compact ? 26 : 18} fontWeight={700} className="bz-n-ok">{t("payday", { date: fmt.shortDate(model.payday) })}</text>
+            {planets.map(({ cx, cy, r, ...p }, i) => {
+              const l = labels[i];
+              const edge = l && l.x + (l.anchor === "end" ? 4 : -4);
+              const far = l && edge != null ? Math.hypot(edge - cx, l.y - cy) : 0;
               return (
                 <g key={p.key} className={`bz-n-hit bz-n-rise${p.focus ? "" : " bz-n-faded"}`}
-                  role="button" tabIndex={0} aria-label={p.count > 1 ? t("openDay", { n: p.count, date: fmt.shortDate(p.date), label: p.label }) : t("open", { label: p.label })}
+                  role="button" tabIndex={0} aria-label={p.count > 1 ? t("openDay", { n: p.count, date: p.day, label: p.label }) : t("open", { label: p.label })}
                   onClick={() => open(p.label)} onKeyDown={key(p.label)}>
                   <circle cx={cx} cy={cy} r={r} fill={`url(#${p.movedTo ? ids.moved : ids.risk})`} filter={`url(#${ids.glow})`} />
                   <circle cx={cx} cy={cy} r={r + 10} className={p.movedTo ? "bz-n-halo-ok" : "bz-n-halo-risk"} />
                   {(p.movedTo || p.moved > 0) && <circle cx={cx} cy={cy} r={r + 4} className="bz-n-moved-ring" />}
-                  <text x={lx} y={ly - 4} textAnchor={anchor} fontSize={amountSize} fontWeight={700} className={p.movedTo ? "bz-n-ok" : "bz-n-ink"}>
-                    {p.movedTo ? t("movedTo", { date: fmt.shortDate(p.movedTo) }) : fmt.num(p.amount)}
-                  </text>
-                  {!compact && <text x={lx} y={ly + 17} textAnchor={anchor} fontSize={15} className="bz-n-mut">{p.count > 1 ? t("several", { n: p.count }) : clip(p.label, 16)} · {fmt.shortDate(p.date)}</text>}
+                  {l && edge != null && far > r + 24 && <line x1={cx + ((edge - cx) * r) / far} y1={cy + ((l.y - cy) * r) / far} x2={edge} y2={l.y} className="bz-n-tick-week" />}
+                  {l && <text x={l.x} y={compact ? l.y + amountSize * 0.36 : l.y - 1} textAnchor={l.anchor} fontSize={amountSize} fontWeight={700} className={p.movedTo ? "bz-n-ok" : "bz-n-ink"}>
+                    {p.amount}{p.date && <tspan fontSize={15} fontWeight={400} className="bz-n-mut">{p.date}</tspan>}
+                  </text>}
+                  {l && p.name && <text x={l.x} y={l.y + 17} textAnchor={l.anchor} fontSize={15} className="bz-n-mut">{p.name}</text>}
                 </g>
               );
             })}
