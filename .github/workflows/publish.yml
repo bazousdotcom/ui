@@ -1,6 +1,7 @@
 name: Publish
 # Publishes @bazous/ui on npm when a release is published (tag vX.Y.Z = package.json version),
-# with npm provenance. Can be run by hand for an existing tag.
+# with npm provenance. Can be run by hand for an existing tag. No stored token: npm trusts this
+# workflow (trusted publisher set on npmjs.com), which needs the npm 11 that comes with Node 24.
 on:
   release:
     types: [published]
@@ -27,7 +28,7 @@ jobs:
           ref: ${{ github.event.release.tag_name || inputs.tag }}
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           registry-url: https://registry.npmjs.org
       - name: The tag matches the package version
@@ -45,5 +46,3 @@ jobs:
           if npm view "@bazous/ui@$VERSION" version >/dev/null 2>&1; then echo "SKIP=1" >> "$GITHUB_ENV"; echo "@bazous/ui@$VERSION is already published"; fi
       - if: env.SKIP != '1'
         run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

@@ -1,4 +1,5 @@
-import pictureURL from "./ridge.png";
+// Panorama generated with ChatGPT (OpenAI) on 2026-12-26.
+import pictureURL from "./ridge.webp";
 import { makeAtmosphere } from "./clouds.js";
 
 // Each mounted scene owns its clock, observers, scratch textures and GPU resources.
@@ -18,7 +19,6 @@ export function mount(scene){
   const clamp=(v,a=0,b=1)=>max(a,min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
   const film=1672/941,F=1.83;
   const g=t=>Math.exp(-t*t);
-  const points=[[.026,.916],[.306,.779],[.477,.623],[.538,.548],[.571,.506],[.611,.481],[.657,.453],[.696,.428],[.72,.394],[.755,.365],[.779,.343],[.81,.309],[.843,.263]];
   // Relief paramétrique calé sur les crêtes du panorama. Le plan lointain contient le ciel.
   function depth(u,v){
     const ridge1=.815-.20*u+.042*sin(u*12)+.02*cos(u*22);
@@ -107,34 +107,39 @@ export function mount(scene){
       gl.deleteProgram(program);
     }};
   }
-  // La distance sur l’itinéraire représente le temps. Un écart négatif abaisse la route.
-  // Sample the visible period only. Height is a relative cue, never a currency axis.
-  function route(values,reference){
-    function sample(list,f){
-      const x=clamp(f)*(list.length-1),i=Math.floor(x);
-      return mix(list[i],list[Math.min(list.length-1,i+1)],x-i);
+  // The route is the projected balance. It passes through the start, high, low and close of each
+  // month, in the order they happen; between them it winds like a trail.
+  // Zero is always in range, so a small variation never looks like a collapse.
+  // Heights compare days of this forecast only; they are not a currency axis.
+  function route(curves,reference){
+    const all=[0,...curves.flat(),...reference.flat()],lo=min(...all),span=max(...all)-lo||1;
+    const days=curves.flat().length-1||1,count=curves.length*4-1,pts=[],lows=[];
+    // Beside the text on a wide scene, across the whole picture on a narrow one.
+    const left=w>640?.44:.07,right=w>640?.86:.88,floor=w>640?.84:.78;
+    let from=0;
+    for(const c of curves){
+      const low=c.indexOf(min(...c)),keys=[0,c.indexOf(max(...c)),low,c.length-1].sort((a,b)=>a-b);
+      lows.push(pts.length+keys.indexOf(low));
+      for(const day of keys){
+        // Half calendar, half even spacing: two close days stay a slope, not a wall.
+        const x=((from+day)/days+pts.length/count)/2;
+        pts.push([mix(left,right,x),mix(floor,.36,(c[day]-lo)/span)]);
+      }
+      from+=c.length;
     }
-    const spread=max(1,...values.map(Math.abs),...reference.map(Math.abs));
-    const control=points.map(([u,v],i)=>{
-      const shift=Math.tanh(sample(values,i/12)/spread)*.47;
-      return [u+shift*.011*Math.sin(i*.8),v-shift*(i===12?.064:.088)];
-    });
-    const parts=36,lines=[];
-    for(let i=0;i<12;i++)for(let j=0;j<parts;j++){
-      const t=j/parts,a=control[max(0,i-1)],b=control[i],c=control[i+1],d=control[min(12,i+2)];
-      const p=b.map((val,k)=>val+.5*t*((c[k]-a[k])+t*((2*a[k]-5*val+4*c[k]-d[k])+t*(-a[k]+3*val-3*c[k]+d[k]))));
-      const len=Math.hypot(c[0]-b[0],c[1]-b[1]);
-      const bend=sin(t*pi)**2;
-      p[0]+=len*bend*(.12*cos(i*1.9+t*2.1)+.112*sin(i+t*5));
-      p[1]+=len*bend*(.083*sin(i*2.6+t*2.7)+.072*cos(i*2+t*5.2));
-      lines.push(world(...p));
-    }
-    lines.push(world(...control[12]));
-    return {control,lines,parts};
+    const at=f=>{
+      const x=clamp(f/12)*count,i=min(count-1,Math.floor(x)),t=x-i,a=pts[i],b=pts[i+1];
+      const e=t*t*(3-2*t),bend=sin(t*pi)**2,dx=b[0]-a[0],dy=b[1]-a[1];
+      // The bends vanish at each point and stay smaller than the slope itself.
+      return [mix(a[0],b[0],t)+bend*dx*.16*sin(i*1.9+t*5),mix(a[1],b[1],e)+bend*dy*.07*cos(i*2.6+t*7)];
+    };
+    const parts=48,lines=[];
+    for(let i=0;i<=12*parts;i++)lines.push(world(...at(i/parts)));
+    return {at,lines,parts,stops:lows.map(k=>k*12/count)};
   }
   let web=null,h=1,w=1,dpr=1,view=[0,0,0,1,0,0];
   let time=2,focus=2,alt,raf=0,last=0,dirty=true,travelHold=0;
-  let dx=0,dy=0,cx=0,cy=0,land,hits=[];
+  let dx=0,dy=0,cx=0,cy=0,land,hits=[],shown,wide;
   function loaded(){
     if(disposed)return;
     try{web=terrain(canvas,picture)}catch{web=null}
@@ -161,6 +166,7 @@ export function mount(scene){
     if(!active||!scene.clientWidth)return;
     w=scene.clientWidth;h=scene.clientHeight;
     dpr=min(devicePixelRatio||1,2,2300/w);
+    if(shown&&wide!==w>640)plot();
     Atmosphere.resize(w,h,dpr);
     for(const c of [layer,canvas,trail]){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
     ink.setTransform(dpr,0,0,dpr,0,0);ctx.setTransform(dpr,0,0,dpr,0,0);dirty=true;request();
@@ -227,10 +233,10 @@ export function mount(scene){
     if(changed){
       time=mix(time,focus,smooth);cx=mix(cx,dx,smooth*.64);cy=mix(cy,dy,smooth*.64);
       if(Math.abs(focus-time)<.001)time=focus;
-      const pos=(time-2)/10,travel=motion?pos:travelHold;if(motion)travelHold=pos;
+      const pos=clamp((time-2)/10),travel=motion?pos:travelHold;if(motion)travelHold=pos;
       // Travelling avec compensation de cadrage pour maintenir les deux extrémités visibles.
       view=web?[cx*.113+travel*.49,-cy*.071+.12*travel,travel*.47,1.025+travel*.048,cx*.013+.016*travel,-cy*.008+.002*travel]:[0,0,0,1,0,0];
-      if(web)web.paint(view,primary.control[Math.round(focus)]);
+      if(web)web.paint(view,primary.at(focus));
       land=primary.lines.map(projection);alt=secondary?.lines.map(projection);
       hits=primary.stops.map(p=>projection(primary.lines[Math.round(p*primary.parts)]));dirty=false;
     }
@@ -270,17 +276,20 @@ export function mount(scene){
     if(motion&&visible&&!document.hidden)request();
   }
   function request(){if(active&&visible&&!raf&&!document.hidden)raf=requestAnimationFrame(draw)}
+  function plot(){
+    const {months,index}=shown;wide=w>640;
+    const curves=months.map(m=>m.curve),reference=months.map(m=>m.original);
+    // The flame of each month burns on its lowest day.
+    primary=route(curves,reference);
+    focus=primary.stops[index];
+    secondary=months.some(m=>m.changed)?route(reference,curves):null;dirty=true;
+  }
   function update({months,index,animate}){
     const row=months[index];if(!row||disposed)return;
-    const stops=months.map((_,i)=>months.length===1?4:2+i*10/(months.length-1));
-    focus=stops[index];motion=animate;
+    shown={months,index};motion=animate;plot();
     if(!previousKey||!motion)time=focus;
     previousKey=row.key;
     if(!motion){dx=cx;dy=cy}
-    const values=months.flatMap(m=>m.curve);
-    const reference=months.flatMap(m=>m.original);
-    primary=route(values,reference);primary.stops=stops;
-    secondary=months.some(m=>m.changed)?route(reference,values):null;
     Atmosphere.forecast(row);dirty=true;
     if(!ro||w===1)resize();
     request();

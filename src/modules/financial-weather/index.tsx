@@ -17,11 +17,13 @@ export type WeatherPlan = {
   today: string;
 };
 
-const labels = ["storm", "break", "mist", "clear", "sun"] as const;
+// 1 is the neutral sky: no verdict, because the period is partial or the data doubtful.
+const labels = ["storm", "partial", "mist", "clear", "sun"] as const;
 const cents = (value: number) => Math.round(value * 100);
-export function weatherKind(end: number, low: number, out: number) {
+// Below zero is a storm whatever else is unknown: only reassuring verdicts need complete data.
+export function weatherKind(low: number, out: number, certain = true) {
   const a = cents(low), b = cents(out);
-  return cents(end) < 0 ? 0 : a < 0 ? 1 : b <= 0 ? (a === 0 ? 2 : 3) : a < b ? 2 : a < 2 * b ? 3 : 4;
+  return a < 0 ? 0 : !certain ? 1 : b <= 0 ? (a === 0 ? 2 : 3) : a < b ? 2 : a < 2 * b ? 3 : 4;
 }
 
 type Month = Frame["months"][number] & {
@@ -65,7 +67,7 @@ export function createFinancialWeather(plan?: WeatherPlan) {
           ? (cents(m.end) - cents(target)) / 100 : null;
         return {
           key: m.key, from: m.from, to: m.to, partial: m.partial, day: m.low.date,
-          kind: weatherKind(m.end, m.low.balance, m.out), low: m.low.balance,
+          kind: weatherKind(m.low.balance, m.out, !m.partial && !stale && !incomplete), low: m.low.balance,
           out: m.out, end: m.end, curve: m.curve, original: base.curve, initialLow: base.low.balance,
           changed: m.curve.some((v, i) => v !== base.curve[i]), gap,
           verdict: stale || incomplete ? "watch" : plan && gap != null && gap < -plan.alert ? "off"
@@ -130,6 +132,7 @@ function WeatherView({ model, fmt, t, onAction }: ViewProps<Model>) {
   const m = months.find(x => x.key === (model.selected ?? local)) ?? worst;
   const money = (v: number) => `${fmt.num(v, 2)} ${currency}`;
   const issue = model.stale ? "stale" : model.incomplete ? "incomplete" : null;
+  const unsure = m.kind === 1;
   const choose = (key: string) => {
     const pick = model.selected === key || (!model.selected && key === local) ? null : key;
     setLocal(pick);
@@ -141,8 +144,8 @@ function WeatherView({ model, fmt, t, onAction }: ViewProps<Model>) {
       <div className="bz-wx-lead" aria-live="polite">
         <span>{t("title")}</span>
         <strong>{fmt.month(m.from)} <small>{m.key.slice(0, 4)}</small></strong>
-        <b>{t(labels[m.kind]!)}</b>
-        <p>{fmt.shortDate(m.from)} – {fmt.shortDate(m.to)}{m.partial && ` · ${t("partial")}`}</p>
+        <b>{t(unsure && issue ? issue : labels[m.kind]!)}</b>
+        <p>{fmt.shortDate(m.from)} – {fmt.shortDate(m.to)}{m.partial && !(unsure && !issue) && ` · ${t("partial")}`}</p>
         <p>{t("low")} · {fmt.shortDate(m.day)}</p>
         <strong>{money(m.low)}</strong>
         {m.changed && <p>{t("before")} · {money(m.initialLow)}</p>}
@@ -155,7 +158,7 @@ function WeatherView({ model, fmt, t, onAction }: ViewProps<Model>) {
     </section>
     <div className="bz-wx-strip">{months.map(o =>
       <button key={o.key} type="button" onClick={() => choose(o.key)} aria-pressed={m.key === o.key}>
-        <b>{fmt.month(o.from)} {o.key.slice(0,4)}</b><span>{t(labels[o.kind]!)}</span>
+        <b>{fmt.month(o.from)} {o.key.slice(0,4)}</b><span>{o.kind === 1 ? money(o.low) : t(labels[o.kind]!)}</span>
       </button>)}</div>
     <div className="bz-wx-figures">
       {m.gap !== null && <span>{t(m.verdict)} · {t("delta")}<b>{fmt.signed(m.gap, 2)} {currency}</b></span>}
@@ -163,7 +166,10 @@ function WeatherView({ model, fmt, t, onAction }: ViewProps<Model>) {
       <span>{t("spent")}<b>{money(m.out)}</b></span>
     </div>
     {months.some(o => o.changed) && <span>{t("moved")}</span>}
-    <div className="bz-wx-advice">{issue ? t(issue) : m.low < 0 ? t("risk", { date: fmt.shortDate(m.day) }) : t("calm")}</div>
+    {!(unsure && issue) && <div className="bz-wx-advice">
+      {issue && <div>{t(issue)}</div>}
+      {m.low < 0 ? t("risk", { date: fmt.shortDate(m.day) }) : t("calm")}
+    </div>}
     <details><summary>{t("reason")}</summary><p>{t("rules")}</p></details>
   </Card>;
 }

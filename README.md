@@ -23,7 +23,7 @@
 
 ## Financial weather
 
-The full-width `financial-weather` module shares the selected month and payment moves with the dashboard. It shows the lowest projected balance, its date and a weather state for each period. Partial periods are marked. The Alpine scene loads on visibility and falls back to two-dimensional rendering when WebGL is unavailable. The readable figures remain available without animation.
+The full-width `financial-weather` module shares the selected month and payment moves with the dashboard. It shows the lowest projected balance, its date and a weather state for each month. A month that drops below zero is always a storm, even if it recovers. A partial month or doubtful data gets no weather unless it drops below zero. The glowing path follows the projected balance. The Alpine scene loads on visibility and falls back to two-dimensional rendering when WebGL is unavailable. The readable figures remain available without animation.
 
 ```tsx
 import { Dashboard, createFinancialWeather } from "@bazous/ui";
@@ -60,7 +60,7 @@ The host supplies targets in major currency units keyed by ISO year-month, a non
 | `money-flow` | Where does my income go each month? | full width | `structure` | The monthly income as a river that splits into one ribbon per category of fixed costs and one for what is left; the missing part enters in red when the costs exceed the income | `focus` | ✅ yes | Income by source and variable spending: the contract only has the total and the fixed costs | "Of 5’200 CHF of income, 67% goes to fixed costs: 1’740 CHF is left" |
 | `balance-river` | Why does my balance go down? | full width | `points`, `events`, `low_point`, `opening_balance` | The balance as a step river, the 4 largest outflows numbered and explained | — | ✅ yes | — | "4 bills make 52 % of the outflows down to the low point" |
 | `bill-map` | Which bills weigh the most? | full width | `events`, `as_of`, `horizon_end`, income dates | Each bill as a bubble (date, weight, currency), the heaviest 7 days shaded | — | ✅ yes | — | "From 01.11 to 07.11, 4’900 CHF goes out: 35 % of the period" |
-| `financial-weather` | When could my balance drop below zero? | full width | Daily points, events, opening balance and data quality | Low date, balance, coverage, optional gap to target and original path after a move | `focus` | ✅ yes | Does not infer missing days | "The lowest balance is 120 CHF on 18.04" |
+| `financial-weather` | When could my balance drop below zero? | full width | Daily points, events, opening balance and data quality | Low date, balance, coverage, optional gap to target and original path after a move | `focus` | ✅ yes | No weather on partial or doubtful data, unless below zero | "The lowest balance is 120 CHF on 18.04" |
 | `month-wall` | What does each month look like? | full width | `points`, `events`, `opening_balance` | One column per month: in, out, low point, month end, its curve and its largest movements | — | ✅ yes | — | "November is the tightest month: low point −6’000 CHF on 28.11" |
 
 **Where 0.1 stood:** 5 modules answer, 2 show data, 1 asks the person to explore. No module returns `null`: with incomplete data they answer in part and say so.
